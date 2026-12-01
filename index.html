@@ -582,7 +582,7 @@ const SEED_APPS = [
 
 /* App nuove da inserire una sola volta nella lista online (se la scheda viene tolta, non ricompare). */
 const NEW_APPS = [
-  { key:"mercati-2026-12", icon:"📈", name:"Mercati",
+  { key:"mercati-2026-12", icon:"https://davidelodi18.github.io/Finance/mercati/icons/favicon.svg", name:"Mercati",
     desc:"Monitor dei mercati: nota da analista, regime di rischio, settori, tassi e watchlist.",
     url:"https://davidelodi18.github.io/Finance/mercati/",
     tags:["Borsa","Analisi"], group:"Finanze" },
@@ -596,7 +596,7 @@ function addNewApps(){
   ref.child("added").once("value").then(function(s){ return s.val() || {}; }, function(){ return {}; }).then(function(done){
     Object.assign(done, local);
     const todo = NEW_APPS.filter(function(a){ return !done[a.key]; });
-    if(!todo.length) return;
+    if(!todo.length && done["mercati-icon-2026-12"]) return;
     let changed = false;
     todo.forEach(function(a){
       if(!apps.some(function(x){ return x.url === a.url; })){ const c = seed(a); delete c.key; apps.push(c); changed = true; }
@@ -604,7 +604,14 @@ function addNewApps(){
     });
     localStorage.setItem(K_DONE, JSON.stringify(done));
     ref.child("added").set(done).catch(function(){});
-    if(changed){ saveApps(); renderApps(); toast("Aggiunta all'hub: " + todo.map(function(a){ return a.name; }).join(", ")); }
+    /* scheda già presente con la vecchia emoji: metto il logo */
+    if(!done["mercati-icon-2026-12"]){
+      apps.forEach(function(x){ if(x.url === "https://davidelodi18.github.io/Finance/mercati/" && x.icon === "📈"){ x.icon = "https://davidelodi18.github.io/Finance/mercati/icons/favicon.svg"; changed = true; } });
+      done["mercati-icon-2026-12"] = Date.now();
+      localStorage.setItem(K_DONE, JSON.stringify(done));
+      ref.child("added").set(done).catch(function(){});
+    }
+    if(changed){ saveApps(); renderApps(); if(todo.length) toast("Aggiunta all'hub: " + todo.map(function(a){ return a.name; }).join(", ")); }
   });
 }
 
@@ -914,6 +921,11 @@ Array.prototype.forEach.call(document.querySelectorAll(".tab[data-view]"), funct
 });
 
 /* ─────────── programmi ─────────── */
+/* icona: emoji/testo, oppure l'indirizzo di un'immagine (https://…) */
+function iconHtml(ic){
+  if(ic && /^https:\/\//.test(ic)) return '<img src="' + esc(ic) + '" alt="" style="width:100%;height:100%;border-radius:12px;display:block">';
+  return esc(ic) || "▦";
+}
 function buildCard(app, i, archived){
   const todo = !app.url || app.url === "#";
   const el = document.createElement("div");
@@ -942,7 +954,7 @@ function buildCard(app, i, archived){
       '<button class="mini del" type="button" title="Elimina">✕</button>' +
     '</div>' +
     '<div class="card-top">' +
-      '<div class="icon">' + (esc(app.icon) || "▦") + '</div>' +
+      '<div class="icon">' + iconHtml(app.icon) + '</div>' +
       '<div class="card-top-right">' +
         lock +
         '<svg class="arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M9 7h8v8"/></svg>' +
@@ -1196,7 +1208,7 @@ function renderVault(){
     const url = e.url || (linked && linked.url !== "#" ? linked.url : "");
     const link = url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">apri ↗</a>' : "";
     const badge = linked
-      ? '<div class="vlink">' + (esc(linked.icon) || "▦") + ' ' + esc(linked.name) + '</div>'
+      ? '<div class="vlink">' + iconHtml(linked.icon) + ' ' + esc(linked.name) + '</div>'
       : "";
     row.innerHTML =
       '<div class="vmain">' +
