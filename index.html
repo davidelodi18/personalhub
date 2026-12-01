@@ -580,6 +580,34 @@ const SEED_APPS = [
     tags:["Viaggi","Firebase"], group:"Viaggi" },
 ];
 
+/* App nuove da inserire una sola volta nella lista online (se la scheda viene tolta, non ricompare). */
+const NEW_APPS = [
+  { key:"mercati-2026-12", icon:"📈", name:"Mercati",
+    desc:"Monitor dei mercati: nota da analista, regime di rischio, settori, tassi e watchlist.",
+    url:"https://davidelodi18.github.io/Finance/mercati/",
+    tags:["Borsa","Analisi"], group:"Finanze" },
+];
+let newAppsChecked = false;
+function addNewApps(){
+  if(newAppsChecked || !isSignedIn || !ref) return;
+  newAppsChecked = true;
+  const K_DONE = "hubp_added_v1";
+  const local = JSON.parse(localStorage.getItem(K_DONE) || "{}");
+  ref.child("added").once("value").then(function(s){ return s.val() || {}; }, function(){ return {}; }).then(function(done){
+    Object.assign(done, local);
+    const todo = NEW_APPS.filter(function(a){ return !done[a.key]; });
+    if(!todo.length) return;
+    let changed = false;
+    todo.forEach(function(a){
+      if(!apps.some(function(x){ return x.url === a.url; })){ const c = seed(a); delete c.key; apps.push(c); changed = true; }
+      done[a.key] = Date.now();
+    });
+    localStorage.setItem(K_DONE, JSON.stringify(done));
+    ref.child("added").set(done).catch(function(){});
+    if(changed){ saveApps(); renderApps(); toast("Aggiunta all'hub: " + todo.map(function(a){ return a.name; }).join(", ")); }
+  });
+}
+
 const K_APPS  = "hubp_apps_v2";
 const K_VAULT = "hubp_vault_v2";
 const K_AUTH  = "hubp_auth_v2";
@@ -770,6 +798,7 @@ function startSync(){
       renderApps();
     }
     appsSnapSeen = true;
+    addNewApps();
   }, function(){ setStatus(false, "offline"); });
 
   ref.child("vault").on("value", async function(snap){
